@@ -14,7 +14,7 @@ export { deferHydration } from './features/hydration';
 import { m as markTransitionUpdate, d as deferTransition, c as cancelTransitions, l as deferTransitionLayout, p as deferTransitionPassive } from './features/view-transition';
 import { clearAttributes, clearHostContainer, documentMetadataParent, documentSingleton, DOCUMENT_HEAD_TAGS } from './document-metadata';
 import { acquireResource } from './resources';
-import { a as transitionRender, p as hasTransition, t as flushTransitions, c as cancelPendingTransitions, s as scheduleTransitionRoot } from './features/suspense-runtime';
+import { a as transitionRender, p as hasTransition, t as flushTransitions, c as cancelPendingTransitions, s as scheduleTransitionRoot, w as prewarmingTransition } from './features/suspense-runtime';
 import { commitFragmentRef, placeFragmentCommits, updateFragmentHost, refreshFragmentInstances } from './features/fragment-refs';
 import { isObject } from '../core/functions';
 import { FiberTag, createFiber, REACT_ELEMENT_TYPE, REACT_LEGACY_ELEMENT_TYPE, REACT_FRAGMENT_TYPE, type Fiber, type FiberRoot, type ReactElement, type ReactNode, type Effect, type Hook, } from '../core';
@@ -1298,8 +1298,13 @@ export function handleSuspended(fiber: Fiber, thenable: Promise<any>): void {
         defaultHandleSuspended(fiber, thenable);
         return;
     }
-    if (transitionRender)
+    if (transitionRender) {
+        // Prewarm: leave this fiber unrendered and keep going, so its siblings
+        // start their own work; the pass is rewound afterwards.
+        if (prewarmingTransition)
+            return;
         throw thenable;
+    }
     CAPABILITIES.h(fiber, thenable);
 }
 export function scheduleUpdate(fiber: Fiber): void {

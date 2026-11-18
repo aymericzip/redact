@@ -6,6 +6,9 @@ import { checkpointCommit, rewindCommit, queueCommitEffects } from './commit';
 import { ReactSharedInternals } from '../react/shared-internals';
 import { transitionScope } from '../react/hooks';
 export let a = false;
+// Prewarm pass: a held transition re-renders once with suspensions swallowed,
+// so siblings after the first suspended component start their own work.
+export let w = false;
 export const p = (fiber: Fiber): boolean => !!fiber.r?.tr?.has(fiber);
 export function q(hook: Hook, fiber: Fiber, action: any): boolean {
     const scope = ReactSharedInternals.T && ReactSharedInternals.B;
@@ -66,6 +69,8 @@ export function t(root: FiberRoot, render: (root: FiberRoot, fibers: Fiber[], up
             scope.n?.(scope);
         if (pending.w !== error) {
             pending.w = error;
+            if (!root.h)
+                prewarm(root, render, fibers, pending.u);
             const retry = () => transitionScope(() => {
                 for (const fiber of pending)
                     scheduleUpdate(fiber);
@@ -75,6 +80,24 @@ export function t(root: FiberRoot, render: (root: FiberRoot, fibers: Fiber[], up
     }
     finally {
         a = false;
+    }
+}
+// React keeps rendering the siblings of a suspended component ("prewarm") so
+// every thenable in the transition starts in one pass. Without it each retry
+// only discovers the next suspended sibling, turning parallel loads into a
+// waterfall. The pass is rewound: it only exists to start that work.
+function prewarm(root: FiberRoot, render: (root: FiberRoot, fibers: Fiber[], update?: () => void) => void, fibers: Fiber[], update?: () => void): void {
+    const checkpoint = checkpointCommit(root.r);
+    w = true;
+    try {
+        render(root, fibers, update);
+    }
+    catch {
+        // The real pass already decided what this transition waits for.
+    }
+    finally {
+        w = false;
+        rewindCommit(checkpoint);
     }
 }
 function complete(work: Set<ActionScope>): void {
