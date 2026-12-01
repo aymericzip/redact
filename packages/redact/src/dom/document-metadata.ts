@@ -23,6 +23,10 @@ export function documentMetadataParent(fiber: Fiber): HTMLHeadElement | null {
     }
     return (fiber.r.c as unknown as Document).head;
 }
+// Scripts survive a reset so they never run twice, but a JSON-LD block is
+// inert data the client render recreates; keeping it duplicates the node.
+const isStructuredDataScript = (node: Node): boolean =>
+    (node as Element).localName === 'script' && /^\s*application\/ld\+json\s*$/i.test((node as HTMLScriptElement).type);
 export function clearHostContainer(container: Node): void {
     if (container.nodeType !== 9 && !DOCUMENT_SHELL_TAGS.test((container as Element).localName)) {
         container.textContent = '';
@@ -32,7 +36,7 @@ export function clearHostContainer(container: Node): void {
         const node = container.childNodes[index]!, tag = (node as Element).localName;
         if (DOCUMENT_SHELL_TAGS.test(tag))
             clearHostContainer(node);
-        else if (node.nodeType !== 10 && !/^(script|style)$/.test(tag) && !(tag === 'link' && /^stylesheet$/i.test((node as HTMLLinkElement).rel)))
+        else if (node.nodeType !== 10 && (!/^(script|style)$/.test(tag) || isStructuredDataScript(node)) && !(tag === 'link' && /^stylesheet$/i.test((node as HTMLLinkElement).rel)))
             node.remove();
     }
 }
