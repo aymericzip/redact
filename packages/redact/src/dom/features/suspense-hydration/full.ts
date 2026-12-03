@@ -2,7 +2,7 @@ import { readOwnerStack, runWithOwnerStack } from '../../../core/devtools';
 import type { Fiber } from '../../../core';
 import { checkpointCommit, rewindCommit, queueMutation, onCommitFailure, commitSynchronously } from '../../commit';
 import { findRoot, unmountAllChildren, withCurrentRoot, runEffects, discardPendingWork, reconcileRaw, isThenable } from '../../reconcile';
-import { HydrationCursor, setHydrationCursor, clearHydrationCursor, advanceCursorPast, isHydrationBailout } from '../hydration';
+import { HydrationCursor, setHydrationCursor, clearHydrationCursor, advanceCursorPast, isHydrationBailout, readBoundaryIdRange } from '../hydration';
 import { renderSuspense, scheduleRetry, retryHydration } from '../suspense/full';
 
 function clearBoundaryRange(startMark: Comment, endMark: Comment): void {
@@ -108,6 +108,13 @@ export function hydrateSuspenseBoundary(fiber: Fiber, props: any, boundary: [
         // Real DOM is inline between startMark and endMark. Hydrate into it.
         const checkpoint = checkpointCommit(fiber);
         const parent = startMark.parentNode!;
+        // Number this boundary's useId() calls from where the server did, then
+        // resume after its range: it may hydrate now, after a lazy child loads,
+        // or again on a retry, while its siblings have already taken ids.
+        const idRange = readBoundaryIdRange(startMark);
+        const root = idRange ? findRoot(fiber) : null;
+        const outerIdIndex = root?.ic ?? 0;
+        if (root) root.ic = idRange![0];
         try {
             setHydrationCursor(fiber, new HydrationCursor(parent, startMark.nextSibling, endMark));
             reconcileRaw(fiber, props.children);
@@ -133,6 +140,7 @@ export function hydrateSuspenseBoundary(fiber: Fiber, props: any, boundary: [
         }
         finally {
             clearHydrationCursor(fiber);
+            if (root) root.ic = Math.max(outerIdIndex, idRange![1]);
         }
         fiber.m = props;
         return;

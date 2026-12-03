@@ -95,7 +95,17 @@ function findMetadata(parent: Node | undefined, tag: string, props: Record<strin
     return null;
 }
 const PROD_HYDRATION_ERROR = 'Hydration mismatch.';
-const BOUNDARY_MARKER = /^(\$[?!E~]?)(\d*)$/;
+// `<!--$<id>-->`, or `<!--$<id>:<from>:<to>-->` for a resolved boundary whose
+// content consumed the server's useId() indexes `from` to `to` (exclusive).
+const BOUNDARY_MARKER = /^(\$[?!E~]?)(\d*)(?::(\d+):(\d+))?$/;
+/**
+ * The useId() index range the server consumed inside a resolved boundary, so
+ * hydration numbers its ids the same way however late the boundary hydrates.
+ */
+export function readBoundaryIdRange(startMark: Comment): [number, number] | undefined {
+    const match = BOUNDARY_MARKER.exec(startMark.data);
+    return match?.[3] === undefined ? undefined : [Number(match[3]), Number(match[4])];
+}
 export interface HydrationBailoutError extends Error {
     f: Fiber | null;
 }

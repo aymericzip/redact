@@ -41,6 +41,8 @@ export const queueHydrationEnd = undefined
 
 export const tryConsumeBoundary = (_parent: Fiber): BoundaryInfo | null => (null)
 
+export const readBoundaryIdRange = (_startMark: Comment): [number, number] | undefined => (undefined)
+
 export function advanceCursorPast(_parent: Fiber, _node: Node): void {}
 
 export const getHydrationCursor = (_hostFiber: Fiber): HydrationCursor | undefined => (undefined)

@@ -453,6 +453,11 @@ function walkSuspense(
   const thrownInfo: { componentStack?: string | undefined } = {}
   const childEmit = (s: string) => childParts.push(s)
   const resourceScope: ResourceScope | undefined = currentSSRFrame().shellFlushed ? {} : undefined
+  // useId() numbers ids in render order, but the client can hydrate this
+  // boundary later than its siblings (a lazy child still loading, a retry
+  // after a suspend). Record the ids its content consumes so the client can
+  // number them the same way whenever it hydrates the boundary.
+  const firstIdIndex = currentSSRFrame()?.idCounter
   try {
     walkNode(props.children, {
       ...opts,
@@ -496,7 +501,10 @@ function walkSuspense(
   // range to adopt on resolve — it creates fresh DOM next to the SSR content,
   // producing visible duplicates (e.g. double navbar logos). Markers let the
   // client treat this as a resolved boundary and hydrate in-place.
-  opts.emit(`<!--$${id}-->`)
+  const lastIdIndex = currentSSRFrame()?.idCounter
+  opts.emit(firstIdIndex === undefined || lastIdIndex === undefined
+    ? `<!--$${id}-->`
+    : `<!--$${id}:${firstIdIndex}:${lastIdIndex}-->`)
   opts.emit(childParts.join(''))
   opts.emit(`<!--/$-->`)
   for (const boundary of nested) opts.onSuspend?.(boundary)

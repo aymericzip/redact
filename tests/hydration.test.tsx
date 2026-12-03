@@ -417,7 +417,7 @@ describe('hydrateRoot', () => {
     }
 
     const html = renderToString(<App />)
-    expect(html).toContain('<!--$0-->')
+    expect(html).toContain('<!--$0:0:1-->')
     const container = setupWithHTML(html)
     const originalButtons = Array.from(container.querySelectorAll('button'))
     const errors: unknown[] = []
